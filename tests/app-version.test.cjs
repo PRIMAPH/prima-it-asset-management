@@ -74,14 +74,14 @@ test('missing script and unavailable metadata offer retry without breaking navig
     assert.match(await page.$eval('.prima-release-body', el => el.textContent), /temporarily unavailable/);
     metadata = 'valid';
     await page.click('.prima-release-body button');
-    await page.waitForFunction(() => document.getElementById('primaVersion').textContent === 'v1.0');
-    assert.match(await page.$eval('.prima-release-dialog', el => el.textContent), /v1\.0\.0/);
+    await page.waitForFunction(version => document.getElementById('primaVersion').textContent === 'v' + version.replace(/\.0$/, ''), {}, versionInfo().version);
+    assert.ok((await page.$eval('.prima-release-dialog', el => el.textContent)).includes('v' + versionInfo().version));
     await page.keyboard.press('Escape');
     await page.waitForSelector('dialog[open]', { hidden: true });
     metadata = 'unavailable';
     await page.evaluate(() => window.dispatchEvent(new Event('focus')));
     await page.waitForFunction(() => document.getElementById('primaReleaseNotes').title.includes('last loaded version'));
-    assert.equal(await page.$eval('#primaVersion', el => el.textContent), 'v1.0');
+    assert.equal(await page.$eval('#primaVersion', el => el.textContent), 'v' + versionInfo().version.replace(/\.0$/, ''));
     assert.deepEqual(errors, []);
   } finally {
     if (browser) await browser.close();
@@ -90,7 +90,8 @@ test('missing script and unavailable metadata offer retry without breaking navig
 });
 
 test('sidebar, modal, deployed updates, persistent notifications, and mobile navigation', async () => {
-  let deployed = versionInfo();
+  // Keep the upgrade sequence independent of the current application release.
+  let deployed = { ...versionInfo(), version: '1.0.0', releases: versionInfo().releases.filter(release => release.version === '1.0.0') };
   const app = express();
   app.get('/api/version', (req, res) => res.set('Cache-Control', 'no-store').json(deployed));
   app.get('/api/auth/me', (req, res) => res.json({ full_name: 'Test user', role: 'admin' }));

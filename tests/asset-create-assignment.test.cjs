@@ -64,17 +64,18 @@ test('browser: both choices, search IDs and names, validation, duplicate save an
     await page.setRequestInterception(true);page.on('request',r=>r.abort());
     await page.setContent(fs.readFileSync('public/assets.html','utf8').replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'').replace(/<link\b[^>]*>/gi,''));
     await page.evaluate(()=>{
-      const modal=e=>({show(){e.classList.add('show');},hide(){e.classList.remove('show');e.dispatchEvent(new Event('hidden.bs.modal'));}});
+      const modal=e=>({show(){e.classList.add('show');},hide(){if (!e.dispatchEvent(new Event('hide.bs.modal',{cancelable:true}))) return;e.classList.remove('show');e.dispatchEvent(new Event('hidden.bs.modal'));}});
       window.bootstrap={Modal:{getInstance:modal,getOrCreateInstance:modal}};
       document.addEventListener('click',e=>{if(e.target.matches('[data-bs-dismiss="modal"]'))modal(e.target.closest('.modal')).hide();});
     });
     await page.addScriptTag({content:fs.readFileSync('public/js/assets.js','utf8')});
     await page.evaluate(()=>{
-      window.saved=[];window.opened=[];window.messages=[];window.refreshes=0;
+      window.saved=[];window.opened=[];window.messages=[];window.refreshes=0;window.uploads=[];window.previews=0;
       loadAssets=async()=>{refreshes++;};showAlert=(...args)=>messages.push(args);
       openAssignModal=async ids=>opened.push(ids);
       window.fetch=async(url,options={})=>{
-        if(url==='/api/assets/next-id')return {ok:true,json:async()=>({asset_id:'PRIMA-2026-000106'})};
+        if(url==='/api/assets/next-id'){previews++;return {ok:true,json:async()=>({asset_id:'PRIMA-2026-'+String(106+saved.length).padStart(6,'0')})};}
+        if(url.endsWith('/images')) {uploads.push({url,files:Array.from(options.body.entries(),([key,file])=>[key,file.name])});return {ok:!window.failUpload,json:async()=>({message:'Upload failed'})};}
         if(url.startsWith('/api/employees'))return {ok:true,json:async()=>[{id:7,employee_id:'EMP-007',full_name:'Jane Example',department_name:'Finance',status:'active'}]};
         const body=JSON.parse(options.body);saved.push(body);await new Promise(r=>setTimeout(r,20));
         return {ok:true,json:async()=>({id:saved.length,asset_id:'PRIMA-2026-'+String(106+saved.length).padStart(6,'0'),status:body.employee_id?'Assigned':'Available'})};
@@ -103,15 +104,16 @@ test('browser: both choices, search IDs and names, validation, duplicate save an
     assert.equal(await page.$eval('#assetIdPreview',e=>e.value),'PRIMA-2026-000106');
     assert.equal(await page.evaluate(()=>saved.length),0);
 
-    await page.evaluate(async()=>{document.querySelector('[name="asset_name"]').value='Inventory';await Promise.all([saveAsset({preventDefault(){}}),saveAsset({preventDefault(){}})]);});
+    await page.evaluate(async()=>{document.querySelector('[name="asset_name"]').value='Inventory';const saving=saveAsset({preventDefault(){}}); window.savingButton=$('assetForm').querySelector('button[type=submit]').disabled && !!$('assetForm').querySelector('.spinner-border');window.closeBlocked=!$('addAssetModal').dispatchEvent(new Event('hide.bs.modal',{cancelable:true}));await Promise.all([saving,saveAsset({preventDefault(){}})]);});
+    assert.equal(await page.evaluate(()=>savingButton && closeBlocked),true);
     assert.equal(await page.evaluate(()=>saved.length),1);
     assert.equal(await page.$eval('#keepAssetAvailable',e=>e.checked),true);
     assert.equal(await page.$('#newAssetAssignmentPrompt'),null);
     assert.deepEqual(await page.evaluate(()=>opened),[]);
-    assert.deepEqual(await page.evaluate(()=>messages.at(-1)),['Asset PRIMA-2026-000107 added successfully!','success']);
-    assert.equal(await page.$eval('#addAssetModal',e=>e.classList.contains('show')),false);
+    assert.equal(await page.$eval('#newAssetSaveAlert',e=>e.textContent),'Asset PRIMA-2026-000107 added successfully!');
+    assert.equal(await page.$eval('#addAssetModal',e=>e.classList.contains('show')),true);
     assert.equal(await page.evaluate(()=>refreshes),1);
-    await page.evaluate(async()=>{openAddAssetModal();document.querySelector('[name="asset_name"]').value='Assigned';$('assignNewAsset').checked=true;await $('assignNewAsset').onchange();});
+    await page.evaluate(async()=>{document.querySelector('[name="asset_name"]').value='Assigned';$('assignNewAsset').checked=true;await $('assignNewAsset').onchange();});
     for(const term of ['EMP-007','Jane']){
       await page.evaluate(term=>{const input=$('newEmployeeSearch');input.value=term;input.dispatchEvent(new Event('input'));},term);
       assert.match(await page.$eval('#newEmployeePickerList',e=>e.textContent),/Finance/);
@@ -123,8 +125,8 @@ test('browser: both choices, search IDs and names, validation, duplicate save an
     assert.equal(await page.evaluate(()=>saved[1].employee_id),7);
     assert.equal(await page.$('#newAssetAssignmentPrompt'),null);
     assert.deepEqual(await page.evaluate(()=>opened),[]);
-    assert.deepEqual(await page.evaluate(()=>messages.at(-1)),['Asset PRIMA-2026-000108 added successfully! Assigned to Jane Example.','success']);
-    assert.equal(await page.$eval('#addAssetModal',e=>e.classList.contains('show')),false);
+    assert.equal(await page.$eval('#newAssetSaveAlert',e=>e.textContent),'Asset PRIMA-2026-000108 added successfully! Assigned to Jane Example.');
+    assert.equal(await page.$eval('#addAssetModal',e=>e.classList.contains('show')),true);
     assert.equal(await page.evaluate(()=>refreshes),2);
     // Switching back to inventory clears employee identity; a failed save remains retryable.
     await page.evaluate(async()=>{
@@ -137,7 +139,7 @@ test('browser: both choices, search IDs and names, validation, duplicate save an
       window.fetch=async(url,options)=>{failedPayload=JSON.parse(options.body);return {ok:false,json:async()=>({message:'Please try again.'})};};
       await saveAsset({preventDefault(){}});
     });
-    assert.deepEqual(await page.evaluate(()=>messages),[['Please try again.','danger']]);
+    assert.equal(await page.$eval('#newAssetSaveAlert',e=>e.textContent),'Please try again.');
     assert.equal(await page.$eval('#addAssetModal',e=>e.classList.contains('show')),true);
     assert.equal(await page.evaluate(()=>refreshes),2);
     assert.equal(await page.$('#newAssetAssignmentPrompt'),null);
@@ -146,6 +148,44 @@ test('browser: both choices, search IDs and names, validation, duplicate save an
     await page.evaluate(async()=>{fetch=normalFetch;await saveAsset({preventDefault(){}});});
     assert.equal(await page.evaluate(()=>saved.at(-1).creation_request_id===failedPayload.creation_request_id),true);
     assert.equal(await page.evaluate(()=>saved.at(-1).employee_id),undefined);
+    assert.equal(await page.evaluate(()=>new Set(saved.map(x=>x.creation_request_id)).size),3);
+    assert.equal(await page.$eval('[name="asset_name"]',e=>e.value),'');
+    assert.equal(await page.evaluate(()=>document.activeElement.name),'asset_name');
+    assert.equal(await page.$eval('#newAssignEmployee',e=>e.value),'');
+    assert.equal(await page.$eval('#keepAssetAvailable',e=>e.checked),true);
+    await page.waitForFunction(()=>!document.getElementById('newAssetSaveAlert'),{timeout:5000});
+    // Real multipart construction, failed upload retention, and retry without another POST.
+    await page.evaluate(async()=>{
+      document.querySelector('[name="asset_name"]').value='With images';
+      document.querySelector('[name="notes"]').value='Keep this note';
+      for(const id of ['assetImageFile','receiptImageFile']) {
+        const transfer=new DataTransfer();transfer.items.add(new File(['image'],id+'.png',{type:'image/png'}));
+        $(id).files=transfer.files;
+      }
+      window.failUpload=true;
+      await saveAsset({preventDefault(){}});
+    });
+    assert.equal(await page.evaluate(()=>saved.length),4);
+    assert.equal(await page.$eval('[name="notes"]',e=>e.value),'Keep this note');
+    assert.equal(await page.$eval('#assetImageFile',e=>e.files.length),1);
+    assert.match(await page.$eval('#newAssetSaveAlert',e=>e.textContent),/image upload failed/);
+    await page.evaluate(async()=>{failUpload=false;await saveAsset({preventDefault(){}});});
+    assert.equal(await page.evaluate(()=>saved.length),4);
+    assert.deepEqual(await page.evaluate(()=>uploads[1].files),[['asset_image','assetImageFile.png'],['receipt_image','receiptImageFile.png']]);
+    assert.equal(await page.evaluate(()=>uploads[0].url===uploads[1].url),true);
+    for(const id of ['assetImageFile','receiptImageFile']) assert.equal(await page.$eval('#'+id,e=>e.files.length),0);
+    assert.equal(await page.$eval('[name="notes"]',e=>e.value),'');
+    assert.equal(await page.$eval('#assetIdPreview',e=>e.value),'PRIMA-2026-000110');
+    // Both dismiss buttons go through the same cancellable Bootstrap hide event.
+    await page.evaluate(()=>{
+      window.confirmations=0;window.confirm=()=>{confirmations++;return false;};
+      document.querySelector('[name="notes"]').value='Unsaved';
+      document.querySelector('#addAssetModal .btn-close').click();
+    });
+    assert.equal(await page.$eval('#addAssetModal',e=>e.classList.contains('show')),true);
+    assert.equal(await page.evaluate(()=>confirmations),1);
+    await page.evaluate(()=>{window.confirm=()=>true;document.querySelector('#addAssetModal .modal-footer [data-bs-dismiss="modal"]').click();});
+    assert.equal(await page.$eval('#addAssetModal',e=>e.classList.contains('show')),false);
     // A failed employee load cannot leave a stale employee selectable.
     await page.evaluate(async()=>{
       openAddAssetModal();
@@ -153,4 +193,13 @@ test('browser: both choices, search IDs and names, validation, duplicate save an
     });
     assert.match(await page.$eval('#newEmployeeError',e=>e.textContent),/Unable to load employees/);
   } finally {await browser.close();}
+});
+
+test('consecutive backend creations allocate distinct asset IDs',async()=>{
+ const api=endpoint();
+ const first=await api.save({asset_name:'First',creation_request_id:'first-request-1234'});
+ const second=await api.save({asset_name:'Second',employee_id:7,creation_request_id:'second-request-1234'});
+ assert.equal(first.status,201);assert.equal(second.status,201);
+ assert.notEqual(first.result.asset_id,second.result.asset_id);
+ assert.equal(api.state.assets.length,2);
 });

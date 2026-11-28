@@ -2092,6 +2092,8 @@ async function editAssetFromView(id) {
 
         delete form.dataset.createdId;
         form.dataset.editId = String(asset.id);
+        form.dataset.newAssetMode = '';
+        clearNewAssetAlert();
         $('assetIdPreviewGroup').hidden = true;
         $('newAssetAssignment').hidden = true;
         $('newEmployeeSearch').required = false;
@@ -2351,6 +2353,67 @@ async function loadAssetIdPreview() {
     }
 }
 
+let newAssetAlertTimer;
+let newAssetAlertExitTimer;
+function clearNewAssetAlert() {
+    clearTimeout(newAssetAlertTimer);
+    clearTimeout(newAssetAlertExitTimer);
+    document.getElementById('newAssetSaveAlert')?.remove();
+}
+function showNewAssetAlert(message, type = 'success') {
+    clearNewAssetAlert();
+    const alert = document.createElement('div');
+    alert.id = 'newAssetSaveAlert';
+    alert.className = 'alert alert-' + type + ' new-asset-save-alert';
+    alert.setAttribute('role', type === 'danger' ? 'alert' : 'status');
+    alert.textContent = message;
+    document.querySelector('#addAssetModal .modal-body').prepend(alert);
+    if (type === 'success') newAssetAlertTimer = setTimeout(() => {
+        alert.classList.add('leaving');
+        newAssetAlertExitTimer = setTimeout(() => alert.remove(), 200);
+    }, 3000);
+}
+function newAssetSnapshot() {
+    return JSON.stringify(Array.from(document.getElementById('assetForm').elements)
+        .filter(el => el.name || el.type === 'file' || el.id === 'newEmployeeSearch')
+        .map(el => [el.name || el.id, el.value, el.checked,
+            Array.from(el.files || [], file => [file.name, file.size, file.lastModified])]));
+}
+function resetNewAssetForm() {
+    const form = document.getElementById('assetForm');
+    form.dataset.editId = '';
+    delete form.dataset.creationRequestId;
+    delete form.dataset.createdId;
+    delete form.dataset.createdAsset;
+    form.reset();
+    $('keepAssetAvailable').checked = true;
+    $('assignNewAsset').checked = false;
+    setupNewAssetAssignment();
+    assetImageRemoved = false;
+    receiptImageRemoved = false;
+    $('assetImageFile').value = '';
+    $('receiptImageFile').value = '';
+    resetAssetImagePreview();
+    resetReceiptImagePreview();
+    stopAssetCamera();
+    activeCameraTarget = null;
+    form.dataset.cleanSnapshot = newAssetSnapshot();
+    $('assetIdPreviewGroup').hidden = false;
+    loadAssetIdPreview();
+}
+function prepareNewAssetCloseGuard(modalElement) {
+    if (modalElement.dataset.newAssetCloseGuard) return;
+    modalElement.dataset.newAssetCloseGuard = 'true';
+    modalElement.addEventListener('hide.bs.modal', event => {
+        const form = document.getElementById('assetForm');
+        if (form.dataset.newAssetMode !== 'true') return;
+        if (form.dataset.saving === 'true') { event.preventDefault(); return; }
+        if ((form.dataset.createdId || form.dataset.cleanSnapshot !== newAssetSnapshot()) &&
+            !window.confirm('You have unsaved changes. Close and discard them?')) event.preventDefault();
+    });
+    modalElement.addEventListener('hidden.bs.modal', clearNewAssetAlert);
+}
+
 function openAddAssetModal() {
 
     const modalElement =
@@ -2377,41 +2440,10 @@ function openAddAssetModal() {
     // New Asset mode
     // --------------------------------------------------------
 
-    form.dataset.editId = '';
-    delete form.dataset.creationRequestId;
-    delete form.dataset.createdId;
-    form.reset();
-    setupNewAssetAssignment();
-    $('assetIdPreviewGroup').hidden = false;
-    loadAssetIdPreview();
-
-    // --------------------------------------------------------
-    // Reset image state
-    // --------------------------------------------------------
-
-    assetImageRemoved = false;
-    receiptImageRemoved = false;
-
-    const assetImageFile =
-        document.getElementById('assetImageFile');
-
-    const receiptImageFile =
-        document.getElementById('receiptImageFile');
-
-    if (assetImageFile) {
-        assetImageFile.value = '';
-    }
-
-    if (receiptImageFile) {
-        receiptImageFile.value = '';
-    }
-
-    // --------------------------------------------------------
-    // Reset image previews
-    // --------------------------------------------------------
-
-    resetAssetImagePreview();
-    resetReceiptImagePreview();
+    clearNewAssetAlert();
+    form.dataset.newAssetMode = 'true';
+    resetNewAssetForm();
+    prepareNewAssetCloseGuard(modalElement);
 
     // --------------------------------------------------------
     // Show New Asset notice
@@ -3702,7 +3734,7 @@ async function saveAsset(event) {
         return;
     }
 
-    if (form.dataset.saving === 'true' || form.dataset.createdId) return;
+    if (form.dataset.saving === 'true') return;
 
     const editId =
         Number(form.dataset.editId || 0);
@@ -3841,10 +3873,15 @@ async function saveAsset(event) {
       payload.creation_request_id = form.dataset.creationRequestId;
     }
     form.dataset.saving = 'true';
+    const lockedInputs = !isEdit
+        ? Array.from(form.querySelectorAll('input, select, textarea, .modal-body button')).filter(el => !el.disabled)
+        : [];
+    lockedInputs.forEach(el => { el.disabled = true; });
+    const unlockInputs = () => lockedInputs.forEach(el => { el.disabled = false; });
     const assignedEmployeeName = payload.employee_id
       ? employees.find(employee => Number(employee.id) === payload.employee_id)?.full_name || $('newEmployeeSearch').value
       : null;
-    let imageUploadWarning = null;
+
 
     const assetImageFile =
         $('assetImageFile')?.files?.[0] || null;
@@ -3992,37 +4029,42 @@ async function saveAsset(event) {
             );
 
 
-            const response =
-                await fetch(
-                    '/api/assets',
-                    {
-                        method: 'POST',
+            let data = form.dataset.createdAsset ? JSON.parse(form.dataset.createdAsset) : null;
+            if (!data) {
+                const response =
+                    await fetch(
+                        '/api/assets',
+                        {
+                            method: 'POST',
 
-                        headers: {
-                            'Content-Type':
-                                'application/json'
-                        },
+                            headers: {
+                                'Content-Type':
+                                    'application/json'
+                            },
 
-                        credentials: 'include',
+                            credentials: 'include',
 
-                        body:
-                            JSON.stringify(payload)
-                    }
-                );
-
-
-            const data =
-                await response.json();
+                            body:
+                                JSON.stringify(payload)
+                        }
+                    );
 
 
-            if (!response.ok) {
+                data =
+                    await response.json();
 
-                throw new Error(
-                    data.message ||
-                    'Unable to create asset.'
-                );
+
+                if (!response.ok) {
+
+                    throw new Error(
+                        data.message ||
+                        'Unable to create asset.'
+                    );
+                }
+
+
+                form.dataset.createdAsset = JSON.stringify(data);
             }
-
 
             const newAssetId =
                 Number(
@@ -4059,17 +4101,19 @@ async function saveAsset(event) {
                     receiptImageFile,
                     false,
                     false
-                ).catch(error => {
-                    imageUploadWarning = 'Asset saved, but images could not be uploaded. Use Edit to retry. ' + error.message;
-                });
+                );
 
             }
 
 
-            showAlert(
-                `Asset ${data.asset_id} added successfully!` + (imageUploadWarning ? ` ${imageUploadWarning}` : (payload.employee_id ? ` Assigned to ${assignedEmployeeName}.` : '')),
-                imageUploadWarning ? 'warning' : 'success'
-            );
+            unlockInputs();
+            resetNewAssetForm();
+            showNewAssetAlert('Asset ' + data.asset_id + ' added successfully!' +
+                (payload.employee_id ? ' Assigned to ' + assignedEmployeeName + '.' : ''));
+            document.querySelector('#addAssetModal .modal-body').scrollTo({ top: 0, behavior: 'smooth' });
+            form.querySelector('input:not([readonly]):not([type="hidden"]):not([disabled]), select:not([disabled]), textarea:not([disabled])')?.focus({ preventScroll: true });
+            void loadAssets().catch(error => showAlert('Asset saved. Unable to refresh the asset list: ' + error.message, 'warning'));
+            return;
 
         }
 
@@ -4135,14 +4179,18 @@ async function saveAsset(event) {
         );
 
 
-        showAlert(
-            error.message ||
-            'Unable to save asset.',
-            'danger'
-        );
-
+        if (isEdit) {
+            showAlert(error.message || 'Unable to save asset.', 'danger');
+        } else {
+            showNewAssetAlert((form.dataset.createdId
+                ? 'Asset saved, but image upload failed. Your information is retained; Save Asset retries the upload. '
+                : '') + (error.message || 'Unable to save asset.'), 'danger');
+            document.querySelector('#addAssetModal .modal-body').scrollTo({ top: 0, behavior: 'smooth' });
+            if (form.dataset.createdId) void loadAssets().catch(() => {});
+        }
 
     } finally {
+        unlockInputs();
         delete form.dataset.saving;
 
         if (submitButton) {

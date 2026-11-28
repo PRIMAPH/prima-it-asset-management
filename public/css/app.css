@@ -262,3 +262,15 @@ body { background: #f4f6f9; color: #1f2937; font-family: Arial, sans-serif; }
   flex-shrink: 0;
 }
 
+
+/* Feedback for consecutive asset creation. */
+.new-asset-save-alert { animation: new-asset-alert-in 200ms ease-out; }
+.new-asset-save-alert.leaving { opacity: 0; transition: opacity 200ms ease; }
+@keyframes new-asset-alert-in {
+  from { opacity: 0; transform: translateY(-8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .new-asset-save-alert { animation: none; }
+  .new-asset-save-alert.leaving { transition: none; }
+}

@@ -25,6 +25,7 @@ function imageEndpoint(record) {
     }
   };
   vm.runInNewContext(source.slice(start, end), {
+    validateRequest: require('../services/http-security').validateRequest,
     app: { post(...args) { handler = args.at(-1); } }, requireLogin() {},
     assetImageUpload: { fields() {} }, pool: { async getConnection() { return connection; } },
     console: { log() {}, warn() {}, error() {} }

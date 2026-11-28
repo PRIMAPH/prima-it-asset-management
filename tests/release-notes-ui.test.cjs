@@ -26,6 +26,10 @@ test('release dialog layout, long content, keyboard focus and reduced motion acr
       await page.setViewport({ width, height });
       await page.click('#primaReleaseNotes');
       await page.waitForSelector('dialog[open]');
+      assert.equal(await page.$eval('.prima-release-close', el => el.getAttribute('aria-label')), 'Close Release Notes');
+      assert.equal(await page.$eval('.prima-release-close', el => el.textContent.trim()), '');
+      assert.equal(await page.$eval('.prima-release-close svg', el => el.getAttribute('aria-hidden')), 'true');
+      assert.equal(await page.$eval('.prima-release-close svg path', el => el.getAttribute('d')), 'M6 6l12 12M18 6L6 18');
       await page.evaluate(() => Promise.all(document.querySelector('dialog').getAnimations().map(animation => animation.finished)));
       assert.equal(await page.$eval('.prima-release-badge', el => el.textContent), 'v1.0.0');
       assert.equal(await page.$eval('.prima-release-meta time', el => el.dateTime), info.releases[0].date);

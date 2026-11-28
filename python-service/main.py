@@ -1,5 +1,6 @@
 from fastapi import FastAPI
 import mysql.connector
+import os
 
 app = FastAPI(title="PRIMA IT Asset Analytics")
 
@@ -10,10 +11,10 @@ app = FastAPI(title="PRIMA IT Asset Analytics")
 
 def get_db_connection():
     return mysql.connector.connect(
-        host="localhost",
-        user="root",
-        password="",
-        database="prima_asset_management"
+        host=os.getenv("DB_HOST", "localhost"),
+        user=os.getenv("DB_USER", "root"),
+        password=os.getenv("DB_PASSWORD", ""),
+        database=os.getenv("DB_NAME", "prima_asset_management")
     )
 
 
@@ -69,7 +70,7 @@ def overview():
 
         return {
             "ok": False,
-            "error": str(error)
+            "error": "Unable to load analytics."
         }
 
     finally:
@@ -129,7 +130,7 @@ def by_department():
 
         return {
             "ok": False,
-            "error": str(error)
+            "error": "Unable to load analytics."
         }
 
     finally:
@@ -182,7 +183,7 @@ def by_category():
 
         return {
             "ok": False,
-            "error": str(error)
+            "error": "Unable to load analytics."
         }
 
     finally:
@@ -235,7 +236,7 @@ def by_location():
 
         return {
             "ok": False,
-            "error": str(error)
+            "error": "Unable to load analytics."
         }
 
     finally:
@@ -283,7 +284,7 @@ def by_status():
 
         return {
             "ok": False,
-            "error": str(error)
+            "error": "Unable to load analytics."
         }
 
     finally:
@@ -332,7 +333,7 @@ def repairs():
 
         return {
             "ok": False,
-            "error": str(error)
+            "error": "Unable to load analytics."
         }
 
     finally:
@@ -393,7 +394,7 @@ def warranty():
 
         return {
             "ok": False,
-            "error": str(error)
+            "error": "Unable to load analytics."
         }
 
     finally:

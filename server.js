@@ -17,7 +17,11 @@ const XLSX = require('xlsx');
 const nodemailer = require('nodemailer');
 const { returnAssignment } = require('./services/asset-return');
 const { archiveEmployee } = require('./services/employee-deletion');
+const { publicAccount, validateAccountSession } = require('./services/account-session');
+const { registerUserRoutes } = require('./services/user-management');
 const { versionHandler } = require('./services/app-version');
+const { secureDatabase } = require('./services/database-security');
+const { validateRequest, validateId, securityHeaders, rateLimiter, errorHandler } = require('./services/http-security');
 
 
 const upload = multer({
@@ -36,23 +40,38 @@ const backupUpload = multer({
 });
 
 const app = express();
+app.disable('x-powered-by');
+app.use(securityHeaders);
+app.use('/api', rateLimiter());
+app.use('/api/auth/login', rateLimiter({ windowMs: 15 * 60 * 1000, limit: 30 }));
+app.use(['/api/backup/export', '/api/backup/import', '/api/audit-logs'], (req, res, next) => {
+  if (req.method === 'GET') return next();
+  return sensitiveActionLimiter(req, res, next);
+});
+const sensitiveActionLimiter = rateLimiter({ windowMs: 15 * 60 * 1000, limit: 30 });
+for (const name of ['id', 'sessionId', 'itemId']) app.param(name, validateId);
 // Public deployed-code metadata: register before session/database checks and static files.
 // Copying frontend files alone does not update routes in an already-running Node process.
 app.get('/api/version', versionHandler);
 const PORT = Number(process.env.PORT || 3001);
 
-const pool = mysql.createPool({
+const pool = secureDatabase(mysql.createPool({
   host: process.env.DB_HOST || 'localhost',
+  port: Number(process.env.DB_PORT || 3306),
   user: process.env.DB_USER || 'root',
   password: process.env.DB_PASSWORD || '',
   database: process.env.DB_NAME || 'prima_asset_management',
   waitForConnections: true,
   connectionLimit: 10,
-  queueLimit: 0
-});
+  queueLimit: 100,
+  multipleStatements: false,
+  charset: 'utf8mb4',
+  maxPreparedStatements: 256
+}));
 
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
+app.use((req, res, next) => req.path.startsWith('/api/') ? validateRequest(req, res, next) : next());
 const sessionMiddleware = session({
   secret: process.env.SESSION_SECRET || 'dev-secret-change-me',
   resave: false,
@@ -68,8 +87,7 @@ app.use(sessionMiddleware);
 app.use(async (req, res, next) => {
   if (!req.session.user) return next();
   try {
-    const [accounts] = await pool.query('SELECT status FROM users WHERE id = ? LIMIT 1', [req.session.user.id]);
-    if (!accounts.length || accounts[0].status !== 'active') {
+    if (!await validateAccountSession(pool, req.session)) {
       return req.session.destroy(() => sendLoginRequired(req, res));
     }
     next();
@@ -149,7 +167,7 @@ app.post('/api/auth/login', async (req, res) => {
     if (!username || !password) return res.status(400).json({ message: 'Username and password are required.' });
 
     const [rows] = await pool.query(
-      `SELECT id, employee_id, full_name, username, password_hash, role, status
+      `SELECT id, employee_id, full_name, username, password_hash, role, status, deleted_at, session_version
        FROM users WHERE username = ? LIMIT 1`,
       [username.trim()]
     );
@@ -158,20 +176,23 @@ app.post('/api/auth/login', async (req, res) => {
     const user = rows[0];
     const matches = await bcrypt.compare(password, user.password_hash);
     if (!matches) return res.status(401).json({ message: 'Invalid username or password.' });
-    if (user.status !== 'active') return res.status(403).json({ message: `Account is ${user.status}.` });
+    if (user.deleted_at || user.status !== 'active') return res.status(403).json({ message: `Account is ${user.status}.` });
 
-    req.session.user = {
-      id: user.id,
-      employee_id: user.employee_id,
-      full_name: user.full_name,
-      username: user.username,
-      role: user.role
-    };
+    req.session.user = publicAccount(user);
+    req.session.accountVersion = Number(user.session_version);
 
     res.json({ ok: true, user: req.session.user });
-  } catch (error) {
-    res.status(500).json({ message: 'Login failed.', error: error.message });
-  }
+} catch (error) {
+  console.error('[AUTH LOGIN ERROR]', {
+    code: error.code,
+    message: error.message,
+    stack: error.stack
+  });
+
+  res.status(500).json({
+    message: 'Unable to complete the request. Please try again.'
+  });
+}
 });
 
 app.post('/api/auth/logout', (req, res) => {
@@ -187,160 +208,9 @@ app.get('/api/auth/me', (req, res) => {
 // USER MANAGEMENT
 // ============================================================
 
-app.get('/api/users', requireAdmin, async (req, res) => {
-  try {
-    const [rows] = await pool.query(`
-      SELECT
-        u.id,
-        u.employee_id,
-        u.full_name,
-        u.username,
-        u.role,
-        u.status,
-        u.created_at,
-        e.email,
-        d.name AS department_name
-      FROM users u
-      LEFT JOIN employees e
-        ON e.employee_id = u.employee_id
-      LEFT JOIN departments d
-        ON d.id = e.department_id
-      ORDER BY u.full_name ASC, u.username ASC
-    `);
-
-    return res.json({ ok: true, users: rows });
-  } catch (error) {
-    console.error('LIST USERS ERROR:', error);
-    return res.status(500).json({
-      message: 'Unable to load system users.'
-    });
-  }
-});
-
-app.post('/api/users', requireAdmin, async (req, res) => {
-  const connection = await pool.getConnection();
-  let transactionStarted = false;
-
-  try {
-    const fullName = String(req.body.full_name || '').trim();
-    const username = String(req.body.username || '').trim();
-    const password = String(req.body.password || '');
-    const employeeId = String(req.body.employee_id || '').trim() || null;
-    const role = String(req.body.role || 'viewer').trim().toLowerCase();
-    const status = String(req.body.status || 'active').trim().toLowerCase();
-
-    if (fullName.length < 2 || fullName.length > 150) {
-      return res.status(400).json({
-        message: 'Full name must contain between 2 and 150 characters.'
-      });
-    }
-
-    if (!/^[A-Za-z0-9._-]{3,50}$/.test(username)) {
-      return res.status(400).json({
-        message: 'Username must be 3–50 characters and may use letters, numbers, dots, underscores, and hyphens.'
-      });
-    }
-
-    if (password.length < 8 || Buffer.byteLength(password, 'utf8') > 72) {
-      return res.status(400).json({
-        message: 'Password must be at least 8 characters and no more than 72 bytes.'
-      });
-    }
-
-    if (!['admin', 'it_staff', 'viewer'].includes(role)) {
-      return res.status(400).json({ message: 'Invalid user role.' });
-    }
-
-    if (!['active', 'inactive', 'pending'].includes(status)) {
-      return res.status(400).json({ message: 'Invalid account status.' });
-    }
-
-    if (employeeId) {
-      const [employeeRows] = await connection.query(
-        'SELECT employee_id FROM employees WHERE employee_id = ? AND deleted_at IS NULL LIMIT 1',
-        [employeeId]
-      );
-
-      if (!employeeRows.length) {
-        return res.status(400).json({
-          message: 'The selected employee ID does not exist.'
-        });
-      }
-    }
-
-    const [existingRows] = await connection.query(
-      'SELECT id FROM users WHERE username = ? LIMIT 1',
-      [username]
-    );
-
-    if (existingRows.length) {
-      return res.status(409).json({ message: 'Username already exists.' });
-    }
-
-    const passwordHash = await bcrypt.hash(password, 12);
-
-    await connection.beginTransaction();
-    transactionStarted = true;
-
-    // Serialize account creation with employee archival.
-    if (employeeId) {
-      const [employees] = await connection.query(
-        'SELECT id FROM employees WHERE employee_id = ? AND deleted_at IS NULL LIMIT 1 FOR UPDATE', [employeeId]);
-      if (!employees.length) {
-        await connection.rollback();
-        transactionStarted = false;
-        return res.status(409).json({ message: 'The selected employee is no longer available.' });
-      }
-    }
-
-    const [result] = await connection.query(`
-      INSERT INTO users
-        (employee_id, full_name, username, password_hash, role, status)
-      VALUES (?, ?, ?, ?, ?, ?)
-    `, [employeeId, fullName, username, passwordHash, role, status]);
-
-    await connection.query(`
-      INSERT INTO audit_logs
-        (user_id, action, entity_type, entity_id, details)
-      VALUES (?, 'CREATE_USER', 'user', ?, ?)
-    `, [
-      req.session.user.id,
-      String(result.insertId),
-      JSON.stringify({
-        username,
-        full_name: fullName,
-        employee_id: employeeId,
-        role,
-        status
-      })
-    ]);
-
-    await connection.commit();
-    transactionStarted = false;
-
-    return res.status(201).json({
-      ok: true,
-      id: result.insertId,
-      message: 'User account created successfully.'
-    });
-  } catch (error) {
-    if (transactionStarted) {
-      try { await connection.rollback(); } catch (_) {}
-    }
-
-    console.error('CREATE USER ERROR:', error);
-
-    if (error.code === 'ER_DUP_ENTRY') {
-      return res.status(409).json({ message: 'Username already exists.' });
-    }
-
-    return res.status(500).json({
-      message: 'Unable to create user account.'
-    });
-  } finally {
-    connection.release();
-  }
-});
+registerUserRoutes(app, { pool, requireAdmin, onRevoke: id => {
+  inventoryIo?.in(`account:${id}`).disconnectSockets(true);
+} });
 
 app.get('/api/dashboard/summary', requireLogin, async (req, res) => {
   try {
@@ -2271,7 +2141,7 @@ const assetImageUpload = multer({
 // EMPLOYEE EXCEL IMPORT
 // =====================================================
 
-app.post('/api/employees/import', requireAdmin, upload.single('file'), async (req, res) => {
+app.post('/api/employees/import', requireAdmin, upload.single('file'), validateRequest, async (req, res) => {
   if (!req.file) {
     return res.status(400).json({
       message: 'Please select an Excel file.'
@@ -2861,6 +2731,7 @@ app.post(
   '/api/assets/import',
   requireAdmin,
   upload.single('file'),
+  validateRequest,
   async (req, res) => {
 
     if (!req.file) {
@@ -5056,9 +4927,10 @@ const INVENTORY_ASSET_CONDITIONS = new Set([
 
 function normalizeInventoryPositiveId(value) {
 
+  if (!['string', 'number'].includes(typeof value) || !/^\d+$/.test(String(value))) return null;
   const id = Number(value);
 
-  return Number.isInteger(id) && id > 0
+  return Number.isSafeInteger(id) && id > 0
     ? id
     : null;
 
@@ -7227,7 +7099,10 @@ inventoryIo = new SocketIOServer(httpsServer, {
 
 inventoryIo.engine.use(sessionMiddleware);
 
-inventoryIo.use((socket, next) => {
+inventoryIo.use(async (socket, next) => {
+  try {
+    if (!await validateAccountSession(pool, socket.request.session)) return next(new Error('Login required.'));
+  } catch { return next(new Error('Unable to verify account access.')); }
   const user = socket.request.session?.user;
 
   if (!user) {
@@ -7247,6 +7122,16 @@ inventoryIo.use((socket, next) => {
 });
 
 inventoryIo.on('connection', socket => {
+  socket.join(`account:${socket.data.user.id}`);
+  socket.use(async (packet, next) => {
+    try {
+      if (!await validateAccountSession(pool, socket.request.session) || !['admin', 'it_staff', 'technician'].includes(socket.request.session.user.role)) {
+        socket.disconnect(true);
+        return next(new Error('Login required.'));
+      }
+      next();
+    } catch { socket.disconnect(true); next(new Error('Unable to verify account access.')); }
+  });
   socket.on('inventory:join', async (payload = {}, acknowledge = () => {}) => {
     const sessionId = normalizeInventoryPositiveId(payload.session_id);
 
@@ -12275,6 +12160,7 @@ app.post(
     { name: 'asset_image', maxCount: 1 },
     { name: 'receipt_image', maxCount: 1 }
   ]),
+  validateRequest,
   async (req, res) => {
 
     const connection = await pool.getConnection();
@@ -14080,6 +13966,11 @@ function validateDatabaseBackup(backup, definitions) {
       }
 
       const rowColumns = Object.keys(row);
+      if (Object.values(row).some(value => value !== null &&
+          !(typeof value === 'string' || typeof value === 'boolean' ||
+            (typeof value === 'number' && Number.isFinite(value))))) {
+        throw createBackupError(400, 'The backup contains an invalid cell value.');
+      }
 
       if (
         rowColumns.length !== expectedColumns.length ||
@@ -14219,6 +14110,7 @@ app.post(
   '/api/backup/import',
   requireAdmin,
   receiveDatabaseBackup,
+  validateRequest,
   async (req, res) => {
 
     let connection;
@@ -15432,7 +15324,7 @@ function publicReportEmailSettings(settings) {
       lastSent && !Number.isNaN(lastSent.getTime())
         ? lastSent.toISOString()
         : null,
-    last_error: settings.last_error || ''
+    last_error: settings.last_error ? 'Report delivery failed. Check the server configuration.' : ''
   };
 
 }
@@ -15700,7 +15592,7 @@ app.post('/api/settings/report-email/send-now', requireAdmin, async (req, res) =
     await ensureReportEmailSettingsTable();
     await pool.query(
       'UPDATE report_email_settings SET last_error = ? WHERE id = 1',
-      [String(error.message || 'Unable to send report.').slice(0, 2000)]
+      ['Unable to send report. Check server configuration.']
     ).catch(() => {});
     res.status(500).json({
       message: 'Unable to send the asset report. Check the recipients and SMTP settings.'
@@ -15755,7 +15647,7 @@ async function checkScheduledReportEmail() {
       console.error('SCHEDULED REPORT EMAIL ERROR:', error);
       await pool.query(
         'UPDATE report_email_settings SET last_error = ? WHERE id = 1',
-        [String(error.message || 'Unable to send scheduled report.').slice(0, 2000)]
+        ['Unable to send scheduled report. Check server configuration.']
       );
       await pool.query(`
         INSERT INTO audit_logs
@@ -15765,7 +15657,7 @@ async function checkScheduledReportEmail() {
         settings.updated_by || null,
         JSON.stringify({
           trigger: 'scheduled',
-          error: String(error.message || 'Unknown email error').slice(0, 500)
+          error: 'Report delivery failed.'
         })
       ]).catch(() => {});
     }
@@ -15930,3 +15822,6 @@ app.get('/reports-pdf', requireLogin, (req, res) => {
 //   }
 // });
 // ============================================================
+
+// Final boundary also handles rejected Express 5 async handlers and parser errors.
+app.use(errorHandler);

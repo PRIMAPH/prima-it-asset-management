@@ -1,9 +1,11 @@
 {
   "name": "prima-it-asset-management",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "PRIMA IT Asset Management System",
   "main": "server.js",
   "scripts": {
+    "test": "node scripts/test-offline.cjs",
+    "test:security": "node --require ./tests/helpers/no-database.cjs --test tests/sql-injection.test.cjs",
     "start": "node server.js",
     "dev": "node --watch server.js",
     "check:release": "node scripts/check-release.cjs"

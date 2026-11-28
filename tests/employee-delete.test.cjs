@@ -23,6 +23,7 @@ test('delete endpoint enforces admin authorization and validates primary key', a
 test('disabled linked accounts lose existing sessions', async () => {
   let middleware;
   const context={app:{use(fn){middleware=fn;}},pool:{query:async()=>[[{status:'inactive'}]]},console,
+    validateAccountSession: require('../services/account-session').validateAccountSession,
     sendLoginRequired(req,res){res.denied=true;}};
   const start=source.indexOf('app.use(async (req, res, next) =>');
   vm.runInNewContext(source.slice(start,source.indexOf('app.use(express.static',start)),context);

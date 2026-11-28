@@ -1,6 +1,17 @@
 {
   "releases": [
     {
+      "version": "1.0.1",
+      "date": "2026-11-27",
+      "features": [],
+      "improvements": [
+        "Create consecutive assets without closing the Add New Asset modal, with animated confirmation, backend ID previews, and automatic form reset."
+      ],
+      "fixes": [
+        "Retain entered details and images on save failures, guard unsaved changes on close, and retry failed image uploads without duplicate assets."
+      ]
+    },
+    {
       "version": "1.0.0",
       "date": "2026-11-09",
       "features": [

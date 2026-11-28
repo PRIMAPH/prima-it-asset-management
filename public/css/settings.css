@@ -43,6 +43,31 @@
 .settings-user-table-wrap { max-height: 480px; overflow: auto; border: 1px solid var(--ui-border, #2a3a49); border-radius: 8px; }
 .settings-user-table-wrap thead th { position: sticky; top: 0; z-index: 1; }
 .settings-user-table-wrap td { min-width: 100px; }
+#userManagementModal .modal-dialog { max-width: min(1200px, calc(100% - 32px)); }
+#userManagementModal .modal-content { height: min(800px, calc(100dvh - 48px)); }
+#userManagementModal .user-management-body { display: flex; flex-direction: column; gap: 16px; min-height: 0; overflow: hidden; }
+.user-management-filters { display: grid; grid-template-columns: minmax(180px, 2fr) repeat(2, minmax(130px, 1fr)); gap: 12px; }
+.user-action-toolbar { display: flex; flex-wrap: wrap; gap: 8px; }
+#userManagementModal .settings-user-table-wrap { flex: 1; min-height: 100px; max-height: none; overflow: auto; }
+#usersTable { min-width: 720px; }
+#usersTable th { white-space: nowrap; background: var(--ui-surface-raised, #192633); }
+#usersTable tbody tr[data-user-id] { cursor: pointer; }
+#usersTable tbody tr[data-user-id] > td { padding-top: .85rem; padding-bottom: .85rem; }
+#usersTable tbody tr[data-user-id]:hover > td { box-shadow: inset 0 0 0 9999px rgba(45, 212, 191, .055); }
+#usersTable tbody tr.user-row-selected > td { background-color: rgba(45, 212, 191, .12); box-shadow: inset 0 1px rgba(45, 212, 191, .4), inset 0 -1px rgba(45, 212, 191, .4); }
+#usersTable tbody tr.user-row-selected > td:first-child { border-left: 2px solid #2dd4bf; }
+#usersTable tbody tr.user-row-selected > td:last-child { border-right: 2px solid #2dd4bf; }
+#usersTable tbody tr[data-user-id]:focus-visible { outline: 2px solid #2dd4bf; outline-offset: -2px; }
+#userAccountModal [hidden] { display: none !important; }
+@media (max-width: 600px) {
+  #userManagementModal .modal-dialog { max-width: none; margin: 8px; }
+  #userManagementModal .modal-content { height: calc(100dvh - 16px); }
+  #userManagementModal .modal-body { padding: 12px; gap: 12px; }
+  .user-management-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .user-management-filters > div:first-child { grid-column: 1 / -1; }
+  .user-action-toolbar .btn { padding: 6px 10px; font-size: 13px; }
+}
+@media (max-height: 550px) { #userManagementModal .user-management-body { overflow-y: auto; } #userManagementModal .settings-user-table-wrap { flex-basis: 160px; flex-shrink: 0; } }
 #userManagementAlert:empty { display: none; }
 #userManagementAlert .alert { margin-bottom: 20px; }
 .settings-backup-password { padding: 18px; border: 1px solid var(--ui-border, #2a3a49); border-radius: 10px; background: rgba(11,17,24,.22); }
