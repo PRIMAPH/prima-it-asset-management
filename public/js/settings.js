@@ -25,7 +25,7 @@
       exportButton.disabled = busy;
       exportButton.innerHTML =
         busy && activeAction === 'export'
-          ? '<span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span> Preparing backupâ€¦'
+          ? '<span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span> Preparing backup&hellip;'
           : '<i class="bi bi-download me-1" aria-hidden="true"></i> Download backup';
     }
 
@@ -33,7 +33,7 @@
       restoreButton.disabled = busy;
       restoreButton.innerHTML =
         busy && activeAction === 'restore'
-          ? '<span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span> Restoringâ€¦'
+          ? '<span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span> Restoring&hellip;'
           : '<i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i> Restore backup';
     }
 

@@ -21,17 +21,18 @@ test('release dialog layout, long content, keyboard focus and reduced motion acr
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     await page.goto(`http://127.0.0.1:${server.address().port}/preview`);
-    await page.waitForFunction(() => document.getElementById('primaVersion').textContent === 'v1.0');
+    await page.waitForFunction(version => document.getElementById('primaVersion').textContent === 'v' + version.replace(/\.0$/, ''), {}, info.version);
     for (const [width, height] of [[1366, 900], [768, 1024], [390, 844], [360, 640], [844, 390]]) {
       await page.setViewport({ width, height });
       await page.click('#primaReleaseNotes');
       await page.waitForSelector('dialog[open]');
+      assert.equal(await page.$eval('.prima-release-eyebrow', el => el.textContent), 'PRIMA \u2022 WHAT\u2019S NEW');
       assert.equal(await page.$eval('.prima-release-close', el => el.getAttribute('aria-label')), 'Close Release Notes');
       assert.equal(await page.$eval('.prima-release-close', el => el.textContent.trim()), '');
       assert.equal(await page.$eval('.prima-release-close svg', el => el.getAttribute('aria-hidden')), 'true');
       assert.equal(await page.$eval('.prima-release-close svg path', el => el.getAttribute('d')), 'M6 6l12 12M18 6L6 18');
       await page.evaluate(() => Promise.all(document.querySelector('dialog').getAnimations().map(animation => animation.finished)));
-      assert.equal(await page.$eval('.prima-release-badge', el => el.textContent), 'v1.0.0');
+      assert.equal(await page.$eval('.prima-release-badge', el => el.textContent), 'v' + info.version);
       assert.equal(await page.$eval('.prima-release-meta time', el => el.dateTime), info.releases[0].date);
       assert.deepEqual(await page.$$eval('.prima-release-section h3', nodes => nodes.map(el => el.textContent)), ['Features', 'Improvements', 'Bug Fixes']);
       const geometry = await page.evaluate(() => {

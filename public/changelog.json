@@ -1,6 +1,15 @@
 {
   "releases": [
     {
+      "version": "1.0.2",
+      "date": "2026-11-28",
+      "features": [],
+      "improvements": [],
+      "fixes": [
+        "Corrected the bullet and apostrophe in the Release Notes header and corrupted ellipses in backup and restore loading labels."
+      ]
+    },
+    {
       "version": "1.0.1",
       "date": "2026-11-27",
       "features": [],
