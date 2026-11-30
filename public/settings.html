@@ -41,7 +41,7 @@
 
   <link
     rel="stylesheet"
-    href="/css/settings.css?v=5"
+    href="/css/settings.css?v=7"
   >
 
 
@@ -513,14 +513,14 @@
             <div>
               <div class="d-flex flex-wrap align-items-center gap-2">
                 <h2 class="modal-title fs-5" id="reportEmailSettingsModalTitle">
-                  Report email delivery
+                  Reports
                 </h2>
                 <span id="reportEmailStatusBadge" class="badge text-bg-secondary">
                   Loading
                 </span>
               </div>
               <div class="small text-muted mt-1">
-                Email asset-report PDFs manually or on an automatic schedule.
+                Export Excel data or configure asset-report email delivery.
               </div>
             </div>
             <button
@@ -532,6 +532,22 @@
           </div>
 
           <div class="modal-body">
+
+            <section id="excelDataExport" class="settings-report-panel mb-4" aria-labelledby="excelDataExportTitle">
+              <h3 id="excelDataExportTitle">Excel Data Export</h3>
+              <p class="text-muted">Download asset and employee records in the import template format.</p>
+              <div id="excelExportMessage" role="status" aria-live="polite"></div>
+              <div class="row g-3">
+                <div class="col-md-6">
+                  <p id="excelCount-assets" class="small text-muted">Loading record count...</p>
+                  <button type="button" class="btn btn-outline-primary" data-excel-export="assets" disabled><i class="bi bi-download me-1" aria-hidden="true"></i> Export Assets</button>
+                </div>
+                <div class="col-md-6">
+                  <p id="excelCount-employees" class="small text-muted">Loading record count...</p>
+                  <button type="button" class="btn btn-outline-primary" data-excel-export="employees" disabled><i class="bi bi-download me-1" aria-hidden="true"></i> Export Employees</button>
+                </div>
+              </div>
+            </section>
             <div id="reportEmailAlert" role="status" aria-live="polite"></div>
 
             <div class="settings-report-status mb-4">
@@ -893,6 +909,8 @@
   <script src="/vendor/bootstrap/bootstrap.bundle.min.js"></script>
   <script src="/js/navbar.js?v=11"></script>
   <script src="/js/settings-users.js?v=1"></script>
-  <script src="/js/settings.js?v=5"></script>
+  <script src="/js/report-notifications.js?v=1"></script>
+  <script src="/js/settings.js?v=6"></script>
+  <script src="/js/settings-exports.js?v=2"></script>
 </body>
 </html>

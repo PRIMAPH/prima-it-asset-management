@@ -150,6 +150,8 @@ function requireMaintenanceStaff(req, res, next) {
   next();
 }
 
+require('./services/excel-export').registerExcelExportRoutes(app, { pool, requireAdmin });
+
 app.get('/', (req, res) => res.sendFile(path.join(__dirname, 'public', 'login.html')));
 
 app.get('/api/health', async (req, res) => {

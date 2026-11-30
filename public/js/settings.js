@@ -222,15 +222,7 @@
   }
 
   function showReportEmailMessage(message = '', type = 'danger') {
-    const container = $('reportEmailAlert');
-    if (!container) return;
-    container.replaceChildren();
-    if (!message) return;
-
-    const alert = document.createElement('div');
-    alert.className = `alert alert-${type}`;
-    alert.textContent = message;
-    container.appendChild(alert);
+    window.PRIMAReportNotification.show($('reportEmailAlert'), message, type);
   }
 
   function formatReportScheduleDate(value, emptyText) {

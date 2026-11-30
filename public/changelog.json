@@ -1,6 +1,18 @@
 {
   "releases": [
     {
+      "version": "1.1.0",
+      "date": "2026-11-30",
+      "features": [
+        "Administrator Excel asset and employee exports in Settings > Reports, with import-compatible columns, record counts, and export audit logging."
+      ],
+      "improvements": [
+        "Excel downloads preserve text identifiers, numeric costs, and dates, with styled headers, filters, and a frozen header row.",
+        "Reports notifications dismiss automatically after three seconds for success or five seconds for errors, with smooth collapse, manual dismissal, and reduced-motion support."
+      ],
+      "fixes": []
+    },
+    {
       "version": "1.0.3",
       "date": "2026-11-30",
       "features": [],
