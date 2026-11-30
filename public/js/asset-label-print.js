@@ -2,7 +2,27 @@
 (() => {
   const $ = id => document.getElementById(id);
   const selected = new Set();
-  const labelsPerSheet = 44;
+  function pageCapacity() {
+    // Measure the border-box label and grid in browser CSS pixels; no scaling
+    // is applied to the labels. The probe converts the physical A4 height.
+    const sheet = document.createElement('section'); sheet.className = 'qr-sheet';
+    sheet.style.cssText = 'position:absolute;visibility:hidden;pointer-events:none';
+    const label = document.createElement('div'); label.className = 'qr-small-label';
+    const ruler = document.createElement('div');
+    ruler.style.cssText = 'position:absolute;width:100mm;height:calc(var(--label-page-height) - 2 * var(--label-page-margin))';
+    sheet.append(label); $('qrPrintSheets').append(sheet, ruler);
+    try {
+      const style = getComputedStyle(sheet), box = label.getBoundingClientRect();
+      const number = value => parseFloat(value) || 0;
+      const width = sheet.getBoundingClientRect().width - number(style.paddingLeft) - number(style.paddingRight) - number(style.borderLeftWidth) - number(style.borderRightWidth);
+      const height = ruler.getBoundingClientRect().height - number(style.paddingTop) - number(style.paddingBottom) - number(style.borderTopWidth) - number(style.borderBottomWidth);
+      const columnGap = number(style.columnGap), rowGap = number(style.rowGap);
+      const columns = Math.floor((width + columnGap) / (box.width + columnGap));
+      const rows = Math.floor((height + rowGap) / (box.height + rowGap));
+      if (!columns || !rows) throw new Error('The selected label dimensions do not fit on A4 paper.');
+      return { columns, rows, labelsPerSheet: columns * rows };
+    } finally { sheet.remove(); ruler.remove(); }
+  }
   const sourceParams = new URLSearchParams(location.search);
   let inventoryReprintRecorded = false;
   let visible = [], request = 0, busy = false, previewIds = '';
@@ -84,9 +104,10 @@
       }));
       const errors = results.filter(r => r.error);
       if (errors.length) throw new Error(errors.map(r => r.error).join(' '));
+      const { columns, rows, labelsPerSheet } = pageCapacity();
       const sheets = document.createDocumentFragment(); let sheet;
       results.forEach(({ asset }, index) => {
-        if (index % labelsPerSheet === 0) { sheet = document.createElement('section'); sheet.className = 'qr-sheet'; sheet.setAttribute('aria-label', 'A4 sheet ' + (Math.floor(index / labelsPerSheet) + 1)); sheets.append(sheet); }
+        if (index % labelsPerSheet === 0) { sheet = document.createElement('section'); sheet.className = 'qr-sheet'; sheet.style.gridTemplateColumns = `repeat(${columns}, max-content)`; sheet.setAttribute('aria-label', 'A4 sheet ' + (Math.floor(index / labelsPerSheet) + 1)); sheets.append(sheet); }
         const label = document.createElement('div'); label.className = 'qr-small-label';
         const left = document.createElement('div'); left.className = 'qr-left';
         const right = document.createElement('div'); right.className = 'qr-right';
@@ -101,7 +122,7 @@
       });
       $('qrPrintSheets').replaceChildren(sheets);
       await Promise.all([...$('qrPrintSheets').querySelectorAll('img')].map(image => image.decode()));
-      previewIds = signature(); message(`${results.length} labels on ${Math.ceil(results.length / labelsPerSheet)} A4 sheet(s).`);
+      previewIds = signature(); message(`${labelsPerSheet} labels per A4 page (${columns} columns \u00d7 ${rows} rows). ${results.length} labels on ${Math.ceil(results.length / labelsPerSheet)} print page(s).`);
       if (print) {
         window.print();
         await recordInventoryReprint(results.map(result => result.asset));

@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="/css/dark-theme.css">
   <link rel="stylesheet" href="/css/dark-components.css">
   <link rel="stylesheet" href="/css/navigation.css?v=5">
-  <link rel="stylesheet" href="/css/asset-label-print.css?v=4">
+  <link rel="stylesheet" href="/css/asset-label-print.css?v=5">
   <script src="/js/theme.js"></script>
   <script src="/js/alerts.js?v=2"></script>
 </head>
@@ -19,7 +19,7 @@
   <main class="main-content">
     <div class="screen-only">
       <h2 class="fw-bold">Asset Label Print</h2>
-      <p class="text-muted">Compact QR-only labels · 2 × 1 inch (50.8 × 25.4 mm) · 44 labels per A4 portrait sheet</p>
+      <p class="text-muted">QR-only labels &middot; 40 &times; 18.5 mm &middot; five columns per A4 portrait page</p>
       <div id="qrLabelMessage" role="status" aria-live="polite"></div>
       <div class="card mb-3"><div class="card-body">
         <div class="d-flex flex-wrap gap-2 align-items-center mb-3">
@@ -37,13 +37,13 @@
           </table>
         </div>
       </div></div>
-      <p class="small text-muted">Print at 100% / Actual size on A4 portrait, with 3 mm margins and browser headers/footers off. Four labels per row require a printer that supports these narrow margins; do not use Fit to page. Confirm alignment on plain paper before using sticker stock. Each QR contains the full Asset ID.</p>
+      <p class="small text-muted">Print at 100% / Actual size on A4 portrait, with 3 mm margins and browser headers/footers off. Five labels per row require a printer that supports these narrow margins; do not use Fit to page. Confirm alignment on plain paper before using sticker stock. Each QR contains the full Asset ID.</p>
       <h5>A4 Preview</h5>
     </div>
     <div id="qrPrintSheets" aria-label="A4 label preview"></div>
   </main>
   <script src="/js/navbar.js?v=11"></script>
   <script src="/vendor/qrcodejs/qrcode.min.js"></script>
-  <script src="/js/asset-label-print.js?v=5"></script>
+  <script src="/js/asset-label-print.js?v=6"></script>
 </body>
 </html>

@@ -1,6 +1,17 @@
 {
   "releases": [
     {
+      "version": "1.0.3",
+      "date": "2026-11-30",
+      "features": [],
+      "improvements": [
+        "Asset label previews show calculated A4 page capacity and total print pages."
+      ],
+      "fixes": [
+        "Fill A4 label pages with all complete rows that fit, preserving label and QR dimensions without premature or extra page breaks."
+      ]
+    },
+    {
       "version": "1.0.2",
       "date": "2026-11-28",
       "features": [],

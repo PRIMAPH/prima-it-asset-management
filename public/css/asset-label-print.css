@@ -19,12 +19,18 @@
   overflow-x: auto;
 }
 
+/* Physical page geometry shared with the capacity calculation. */
+:root {
+  --label-page-width: 210mm;
+  --label-page-height: 297mm;
+  --label-page-margin: 3mm;
+}
+
 /* A4 SHEET */
 .qr-sheet {
   box-sizing: border-box;
-  width: 210mm;
-  height: 297mm;
-  padding: 3mm;
+  width: calc(var(--label-page-width) - 2 * var(--label-page-margin));
+  padding: 0;
   margin: 0 auto 1.5rem;
 
   background: #fff;
@@ -32,7 +38,7 @@
 
   display: grid;
   grid-template-columns: repeat(5, 40mm);
-  grid-template-rows: repeat(12, 18.5mm);
+  grid-auto-rows: max-content;
 
   column-gap: 0.5mm;
   row-gap: 0.3mm;
@@ -156,15 +162,15 @@
   }
 
   .qr-sheet {
-    width: 204mm;
-    height: 291mm;
+    width: calc(var(--label-page-width) - 2 * var(--label-page-margin));
     padding: 0;
     margin: 0;
-    break-after: page;
+
     break-inside: avoid;
   }
 
-  .qr-sheet:last-child {
-    break-after: auto;
+  .qr-sheet + .qr-sheet {
+    break-before: page;
+    page-break-before: always;
   }
 }

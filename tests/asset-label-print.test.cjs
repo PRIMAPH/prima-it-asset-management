@@ -32,7 +32,7 @@ test('local database: printed QR resolves through the existing scan endpoint', {
     app.use(express.static(path.resolve('public')));
     server = await new Promise(resolve => { const s = app.listen(0, '127.0.0.1', () => resolve(s)); });
     const base = 'http://127.0.0.1:' + server.address().port;
-    browser = await puppeteer.launch({ headless: true, pipe: true });
+    browser = await puppeteer.launch({ headless: true, pipe: true, ...(process.env.LABEL_TEST_BROWSER ? { executablePath: process.env.LABEL_TEST_BROWSER } : {}) });
     const page = await browser.newPage();
     await page.goto(base + '/asset-label-print.html?ids=' + asset.id, { waitUntil: 'networkidle0' });
     await page.waitForFunction(() => !document.getElementById('qrPrint').disabled);
@@ -79,7 +79,7 @@ test('compact QR labels: exact content, decoding, A4 layout, multipage and failu
   const base = 'http://127.0.0.1:' + server.address().port;
   let browser;
   try {
-    browser = await puppeteer.launch({ headless: true, pipe: true });
+    browser = await puppeteer.launch({ headless: true, pipe: true, ...(process.env.LABEL_TEST_BROWSER ? { executablePath: process.env.LABEL_TEST_BROWSER } : {}) });
     const page = await browser.newPage();
     await page.setViewport({ width: 1440, height: 1000, deviceScaleFactor: 2 });
     const errors = []; page.on('pageerror', e => errors.push(e.message));
@@ -137,7 +137,7 @@ test('compact QR labels: exact content, decoding, A4 layout, multipage and failu
     await page.click('#qrSelectVisible');
     await page.click('#qrPreview');
     await page.waitForFunction(() => document.querySelectorAll('.qr-small-label').length === 45 && !document.getElementById('qrPrint').disabled);
-    assert.deepEqual(await page.$$eval('.qr-sheet', els => els.map(el => el.children.length)), [44,1]);
+    assert.deepEqual(await page.$$eval('.qr-sheet', els => els.map(el => el.children.length)), [45]);
     const dimensions = await page.$eval('.qr-small-label', el => ({ width: el.getBoundingClientRect().width, height: el.getBoundingClientRect().height, fits: [...el.children].every(child => child.scrollWidth <= child.clientWidth + 1) }));
     assert.ok(Math.abs(dimensions.width - 40 * 96 / 25.4) < .1);
     assert.ok(Math.abs(dimensions.height - 18.5 * 96 / 25.4) < .1);
@@ -162,7 +162,7 @@ test('compact QR labels: exact content, decoding, A4 layout, multipage and failu
     }
     await verifyGrid();
     const pdf = Buffer.from(await page.pdf({ preferCSSPageSize: true, printBackground: true }));
-    assert.equal((pdf.toString('latin1').match(/\/Type\s*\/Page\b/g) || []).length, 2);
+    assert.equal((pdf.toString('latin1').match(/\/Type\s*\/Page\b/g) || []).length, 1);
     fs.mkdirSync('tmp', { recursive: true }); fs.writeFileSync('tmp/compact-qr-labels.pdf', pdf);
     await page.emulateMediaType('print');
     await verifyGrid();
@@ -180,6 +180,24 @@ test('compact QR labels: exact content, decoding, A4 layout, multipage and failu
     assert.equal(await page.$eval('#qrSelectedCount', el => el.textContent), '44 assets selected');
     assert.equal(await page.$eval('#qrPrint', el => el.disabled), true);
     assert.deepEqual(errors, []);
+    deleted = false;
+    for (let i = records.length; i < 500; i++) records.push({ id: i + 1, asset_id: 'PRIMA-2026-' + String(157 + i).padStart(6, '0'), asset_name: 'Accessory ' + i, status: 'Available' });
+    for (const count of [1, 50, 75, 76, 100, 200, 500]) {
+      await page.goto(base + '/asset-label-print?ids=' + records.slice(0, count).map(a => a.id).join(','));
+      await page.waitForFunction(count => document.querySelectorAll('.qr-small-label').length === count && !document.getElementById('qrPrint').disabled, {}, count);
+      const expectedPages = Math.ceil(count / 75);
+      assert.match(await page.$eval('#qrLabelMessage', el => el.textContent), new RegExp('75 labels per A4 page.*' + expectedPages + ' print page'));
+      assert.deepEqual(await page.$$eval('.qr-digits', els => els.map(el => el.textContent)), records.slice(0, count).map(a => a.asset_id.slice(-6)));
+      assert.deepEqual(await page.$$eval('.qr-sheet', els => els.map(el => el.children.length)), Array.from({length:expectedPages}, (_, i) => Math.min(75, count - i * 75)));
+      await verifyGrid();
+      await page.emulateMediaType('print');
+      await verifyGrid();
+      const pdf = Buffer.from(await page.pdf({ preferCSSPageSize: true, printBackground: true, displayHeaderFooter: false, scale: 1 }));
+      assert.equal((pdf.toString('latin1').match(/\/Type\s*\/Page\b/g) || []).length, expectedPages, count + ' labels PDF page count');
+      assert.match(pdf.toString('latin1'), /\/MediaBox\s*\[0 0 594[.\d]* 841[.\d]*\]/);
+      await page.emulateMediaType('screen');
+      console.log(count + ' labels: ' + expectedPages + ' A4 pages, no missing or duplicate labels');
+    }
   } finally {
     if (browser) await browser.close();
     await new Promise(resolve => server.close(resolve));
