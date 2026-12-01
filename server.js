@@ -1488,7 +1488,7 @@ app.get('/api/locations', requireLogin, async (req, res) => {
 
 app.get('/api/assets', requireLogin, async (req, res) => {
   try {
-    const search = String(req.query.search || '').trim();
+    const search = String(req.query.search || '').trim().replace(/\s+/g, ' ');
     const status = String(req.query.status || '').trim();
     const categoryId = Number(req.query.category_id || 0);
     const locationFilter = String(req.query.location_id || '').trim();
@@ -1523,7 +1523,11 @@ app.get('/api/assets', requireLogin, async (req, res) => {
       FROM assets a
       LEFT JOIN asset_categories c ON c.id = a.category_id
       LEFT JOIN locations l ON l.id = a.location_id
-      LEFT JOIN asset_assignments aa ON aa.asset_id = a.id AND aa.returned_at IS NULL
+      LEFT JOIN asset_assignments aa ON aa.id = (
+        SELECT current_assignment.id FROM asset_assignments current_assignment
+        WHERE current_assignment.asset_id = a.id AND current_assignment.returned_at IS NULL
+        ORDER BY current_assignment.assigned_at DESC, current_assignment.id DESC LIMIT 1
+      )
       LEFT JOIN employees e ON e.id = aa.employee_id
       LEFT JOIN departments d ON d.id = e.department_id
       WHERE 1=1
@@ -1531,9 +1535,26 @@ app.get('/api/assets', requireLogin, async (req, res) => {
     const params = [];
 
     if (search) {
-      sql += ` AND (a.asset_id LIKE ? OR a.asset_name LIKE ? OR a.brand LIKE ? OR a.model LIKE ? OR a.serial_number LIKE ? OR a.barcode LIKE ? OR e.full_name LIKE ?)`;
-      const term = `%${search}%`;
-      params.push(term, term, term, term, term, term, term);
+      const keywords = [...new Set(search.split(' ').map(term => term.toLowerCase()))];
+      if (keywords.length > 32) return res.status(400).json({ message: 'Use at most 32 search keywords.' });
+      // CONCAT_WS skips NULL values. All expressions are fixed SQL; keywords
+      // remain bound parameters, with ! escaping literal LIKE wildcards.
+      const details = `LOWER(CONCAT_WS(' ',
+        a.asset_id, a.asset_name, c.name, a.brand, a.model,
+        a.serial_number, a.barcode, a.condition_status, a.status,
+        l.name, a.notes, e.full_name, e.employee_id, d.name, e.position_title,
+        a.purchase_date, DATE_FORMAT(a.purchase_date, '%m/%d/%Y'),
+        DATE_FORMAT(a.purchase_date, '%d/%m/%Y'),
+        DATE_FORMAT(a.purchase_date, '%M %e, %Y'), DATE_FORMAT(a.purchase_date, '%b %e, %Y'),
+        a.purchase_cost, FORMAT(a.purchase_cost, 2),
+        a.warranty_expiry, DATE_FORMAT(a.warranty_expiry, '%m/%d/%Y'),
+        DATE_FORMAT(a.warranty_expiry, '%d/%m/%Y'),
+        DATE_FORMAT(a.warranty_expiry, '%M %e, %Y'), DATE_FORMAT(a.warranty_expiry, '%b %e, %Y')
+      ))`;
+      for (const keyword of keywords) {
+        sql += ' AND ' + details + " LIKE LOWER(?) ESCAPE '!'";
+        params.push('%' + keyword.replace(/[!%_]/g, '!$&') + '%');
+      }
     }
 
     if (status) {

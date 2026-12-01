@@ -6,6 +6,7 @@
 let assets = [];
 const selectedAssetIds = new Set();
 let assetListRequest = 0;
+let scheduledAssetSearch;
 let categories = [];
 let locations = [];
 let employees = [];
@@ -223,6 +224,7 @@ async function loadLocations() {
 // LOAD ASSETS
 // ============================================================
 async function loadAssets() {
+  scheduledAssetSearch?.cancel();
   const request = ++assetListRequest;
   updateBulkButtons();
   const params = new URLSearchParams();
@@ -230,7 +232,7 @@ async function loadAssets() {
   const search =
     String(
       $('searchInput')?.value || ''
-    ).trim();
+    ).trim().replace(/\s+/g, ' ');
 
   const status =
     $('statusFilter')?.value || '';
@@ -253,30 +255,35 @@ async function loadAssets() {
   const locationId = $('locationFilter')?.value || '';
   if (locationId) params.set('location_id', locationId);
 
-  const response =
-    await fetch(
-      `/api/assets?${params.toString()}`
-    );
+  try {
+    const response =
+      await fetch(
+        `/api/assets?${params.toString()}`
+      );
 
-  if (request !== assetListRequest) return;
+    if (request !== assetListRequest) return;
 
-  if (!response.ok) {
-    const data =
-      await response
-        .json()
-        .catch(() => ({}));
+    if (!response.ok) {
+      const data =
+        await response
+          .json()
+          .catch(() => ({}));
 
-    throw new Error(
-      data.message ||
-      'Unable to load assets.'
-    );
+      if (request !== assetListRequest) return;
+      throw new Error(
+        data.message ||
+        'Unable to load assets.'
+      );
+    }
+
+    const rows = await response.json();
+    if (request !== assetListRequest) return;
+    assets = rows;
+
+    renderAssets();
+  } catch (error) {
+    if (request === assetListRequest) throw error;
   }
-
-  const rows = await response.json();
-  if (request !== assetListRequest) return;
-  assets = rows;
-
-  renderAssets();
 }
 
 // ============================================================
@@ -301,7 +308,7 @@ function renderAssets() {
           colspan="12"
           class="text-center text-muted py-5"
         >
-          No assets found.
+          No matching assets found. Try different search terms or clear the filters.
         </td>
       </tr>
     `;
@@ -5373,21 +5380,17 @@ function setupEmployeePicker(ids = ['employeeSearch', 'assignEmployee', 'employe
 // ============================================================
 function setupSearch() {
 
-  $('searchInput')
-    ?.addEventListener(
-      'input',
-      debounce(
-        () => {
-          loadAssets()
-            .catch(error => {
-              console.error(
-                error
-              );
-            });
-        },
-        300
-      )
-    );
+  scheduledAssetSearch = debounce(() => {
+    loadAssets().catch(error => {
+      console.error(error);
+      showAlert(error.message || 'Unable to search assets.', 'danger');
+    });
+  }, 300);
+  $('searchInput')?.addEventListener('input', () => {
+    // Invalidate immediately, including the interval before the next request.
+    ++assetListRequest;
+    scheduledAssetSearch();
+  });
 
   $('statusFilter')
     ?.addEventListener(
@@ -5482,7 +5485,7 @@ function debounce(
 
   let timeout;
 
-  return (...args) => {
+  const debounced = (...args) => {
 
     clearTimeout(
       timeout
@@ -5497,6 +5500,8 @@ function debounce(
       );
 
   };
+  debounced.cancel = () => clearTimeout(timeout);
+  return debounced;
 
 }
 
@@ -7118,7 +7123,7 @@ function ensureAssetCameraModal() {
               Capture
             </button>
 
-            
+
 
           </div>
 
@@ -8006,7 +8011,7 @@ setupPurchaseCostFormatting();
     if (
       typeof setupSearch === 'function'
     ) {
-      
+
       setupSearch();
     }
     if (typeof setupSelectAll === 'function') {

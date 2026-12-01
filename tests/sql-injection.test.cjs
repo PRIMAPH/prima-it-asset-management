@@ -159,7 +159,10 @@ test('real server routes bind malicious searches and login values; all infrastru
         const response = await fetch(origin + endpoint + '?search=' + encodeURIComponent(value));
         assert.equal(response.status, 200, endpoint + ' ' + await response.text());
         const statements = calls.slice(before);
-        assert.ok(statements.some(call => call.values.includes('%' + value + '%')), endpoint);
+        const expected = endpoint === '/api/assets'
+          ? [...new Set(value.trim().split(/\s+/).map(term => '%' + term.toLowerCase().replace(/[!%_]/g, '!$&') + '%'))]
+          : ['%' + value + '%'];
+        assert.ok(statements.some(call => expected.every(term => call.values.includes(term))), endpoint);
         assert.ok(statements.every(call => !call.sql.includes(value)), endpoint);
       }
     }

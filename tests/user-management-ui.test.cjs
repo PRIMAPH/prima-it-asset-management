@@ -50,6 +50,8 @@ test('user management selection, filtering, toolbar workflows and responsive lay
     await page.goto(`http://127.0.0.1:${server.address().port}/settings`);
     await page.waitForFunction(() => !document.getElementById('addUserBtn').disabled);
     await page.click('#openUserManagementBtn');
+    await page.waitForSelector('#userManagementModal.show');
+    await page.waitForFunction(() => !bootstrap.Modal.getInstance(document.getElementById('userManagementModal'))._isTransitioning);
     await page.waitForSelector('#usersTableBody tr[data-user-id="2"]');
     assert.equal(await page.$eval('#viewUserBtn', el => el.disabled), true);
     assert.equal(await page.$$eval('#usersTableBody button', nodes => nodes.length), 0);

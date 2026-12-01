@@ -1,7 +1,26 @@
 (() => {
   'use strict';
-  const section = document.getElementById('excelDataExport');
-  if (!section) return;
+  const modal = document.getElementById('reportEmailSettingsModal');
+  if (!modal) return;
+  let section = modal.querySelector('#excelDataExport');
+  // Recover older/incomplete Settings markup instead of silently disabling exports.
+  if (!section) {
+    const body = modal.querySelector('.modal-body');
+    if (!body) return;
+    section = document.createElement('section');
+    section.id = 'excelDataExport';
+    section.className = 'settings-report-panel mb-4';
+    section.setAttribute('aria-labelledby', 'excelDataExportTitle');
+    section.innerHTML = '<h3 id="excelDataExportTitle">Excel Data Export</h3>' +
+      '<p class="text-muted">Download asset and employee records in the import template format.</p>' +
+      '<div id="excelExportMessage" data-report-notification role="status" aria-live="polite"></div>' +
+      '<div class="row g-3">' + ['assets', 'employees'].map(type =>
+        '<div class="col-md-6"><p id="excelCount-' + type + '" class="small text-muted">Loading record count...</p>' +
+        '<button type="button" class="btn btn-outline-primary" data-excel-export="' + type + '" disabled>' +
+        '<i class="bi bi-download me-1" aria-hidden="true"></i> Export ' + (type === 'assets' ? 'Assets' : 'Employees') + '</button></div>'
+      ).join('') + '</div>';
+    body.prepend(section);
+  }
   let busy = false;
   const buttons = [...section.querySelectorAll('[data-excel-export]')];
   const message = document.getElementById('excelExportMessage');

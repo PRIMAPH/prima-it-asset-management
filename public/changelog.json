@@ -1,6 +1,19 @@
 {
   "releases": [
     {
+      "version": "1.1.1",
+      "date": "2026-12-01",
+      "features": [],
+      "improvements": [
+        "Search all asset details, including notes, dates, costs and assigned employee information, with multi-keyword matching and existing filters."
+      ],
+      "fixes": [
+        "Recover Excel Data Export when Reports markup is incomplete, preserving both asset and employee downloads.",
+        "Restrict Reports notification cleanup to message slots and prevent competing global alert timers while retaining fade-out animations and persistent delivery warnings.",
+        "Prevent stale search results and duplicate asset rows from overlapping active assignments."
+      ]
+    },
+    {
       "version": "1.1.0",
       "date": "2026-11-30",
       "features": [

@@ -536,7 +536,7 @@
             <section id="excelDataExport" class="settings-report-panel mb-4" aria-labelledby="excelDataExportTitle">
               <h3 id="excelDataExportTitle">Excel Data Export</h3>
               <p class="text-muted">Download asset and employee records in the import template format.</p>
-              <div id="excelExportMessage" role="status" aria-live="polite"></div>
+              <div id="excelExportMessage" data-report-notification role="status" aria-live="polite"></div>
               <div class="row g-3">
                 <div class="col-md-6">
                   <p id="excelCount-assets" class="small text-muted">Loading record count...</p>
@@ -548,7 +548,7 @@
                 </div>
               </div>
             </section>
-            <div id="reportEmailAlert" role="status" aria-live="polite"></div>
+            <div id="reportEmailAlert" data-report-notification role="status" aria-live="polite"></div>
 
             <div class="settings-report-status mb-4">
               <div>
@@ -909,8 +909,8 @@
   <script src="/vendor/bootstrap/bootstrap.bundle.min.js"></script>
   <script src="/js/navbar.js?v=11"></script>
   <script src="/js/settings-users.js?v=1"></script>
-  <script src="/js/report-notifications.js?v=1"></script>
+  <script src="/js/report-notifications.js?v=1.1.1"></script>
   <script src="/js/settings.js?v=6"></script>
-  <script src="/js/settings-exports.js?v=2"></script>
+  <script src="/js/settings-exports.js?v=1.1.1"></script>
 </body>
 </html>

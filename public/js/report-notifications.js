@@ -3,6 +3,11 @@
   'use strict';
   const states = new Map();
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  function isNotificationSlot(container) {
+    return container instanceof HTMLElement &&
+      ['excelExportMessage', 'reportEmailAlert'].includes(container.id) &&
+      !container.querySelector('section, form, [data-excel-export]');
+  }
   function clear(container) {
     const state = states.get(container);
     if (state) {
@@ -26,7 +31,7 @@
     collapse.onfinish = () => { if (states.get(container) === state) clear(container); };
   }
   function show(container, message = '', type = 'danger', options = {}) {
-    if (!container) return;
+    if (!isNotificationSlot(container)) return;
     const height = container.getBoundingClientRect().height;
     clear(container);
     if (!message) return;
@@ -37,6 +42,8 @@
     container.classList.add('report-notification');
     const alert = document.createElement('div');
     alert.className = `alert alert-${type} alert-dismissible excel-export-alert`;
+    // The Reports helper owns dismissal. Keep the global alert observer out.
+    alert.setAttribute('data-alert-persistent', '');
     const text = document.createElement('span'); text.textContent = message;
     const close = document.createElement('button');
     close.type = 'button'; close.className = 'btn-close'; close.setAttribute('aria-label', 'Dismiss notification');
