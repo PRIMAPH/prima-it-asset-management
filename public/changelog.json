@@ -1,6 +1,19 @@
 {
   "releases": [
     {
+      "version": "1.2.0",
+      "date": "2026-12-01",
+      "features": [
+        "Available Assets by Category dashboard panel with live database counts and links to filtered assets."
+      ],
+      "improvements": [
+        "Responsive, clickable summary cards with count animations and coordinated analytics refresh, loading states, and reduced-motion support."
+      ],
+      "fixes": [
+        "Keep available category counts and the summary total in one consistent query, including uncategorized assets."
+      ]
+    },
+    {
       "version": "1.1.1",
       "date": "2026-12-01",
       "features": [],

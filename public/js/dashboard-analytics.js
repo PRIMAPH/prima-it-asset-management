@@ -660,15 +660,6 @@ function renderRepairStatus(rows) {
     clearAlert();
 
 
-    const button =
-      $('refreshAnalyticsBtn');
-
-
-    if (button) {
-      button.disabled = true;
-    }
-
-
     try {
 
       const response =
@@ -786,12 +777,6 @@ renderRepairCost(data.repairCost || []);
       );
 
 
-    } finally {
-
-      if (button) {
-        button.disabled = false;
-      }
-
     }
 
   }
@@ -809,21 +794,6 @@ renderRepairCost(data.repairCost || []);
 
 
     applyChartTheme();
-    loadAnalytics();
-
-
-    const button =
-      $('refreshAnalyticsBtn');
-
-
-    if (button) {
-
-      button.addEventListener(
-        'click',
-        loadAnalytics
-      );
-
-    }
 
   }
 

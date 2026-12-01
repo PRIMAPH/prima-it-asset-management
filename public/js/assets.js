@@ -167,7 +167,7 @@ async function loadCategories() {
 
   if ($('categoryFilter')) {
     $('categoryFilter').innerHTML =
-      `<option value="">All Categories</option>` +
+      `<option value="">All Categories</option><option value="none">Uncategorized</option>` +
       categories.map(category => `
         <option value="${category.id}">
           ${escapeHtml(category.name)}
@@ -5378,6 +5378,15 @@ function setupEmployeePicker(ids = ['employeeSearch', 'assignEmployee', 'employe
 // ============================================================
 // SEARCH
 // ============================================================
+function applyAssetFiltersFromUrl() {
+  const params = new URLSearchParams(window.location.search);
+  for (const [key, id] of [['status', 'statusFilter'], ['category_id', 'categoryFilter'], ['location_id', 'locationFilter']]) {
+    const select = $(id), value = params.get(key);
+    if (select && value !== null && [...select.options].some(option => option.value === value)) select.value = value;
+  }
+  if (params.has('search') && $('searchInput')) $('searchInput').value = params.get('search');
+}
+
 function setupSearch() {
 
   scheduledAssetSearch = debounce(() => {
@@ -8060,6 +8069,7 @@ setupPurchaseCostFormatting();
     if (
       typeof loadAssets === 'function'
     ) {
+      applyAssetFiltersFromUrl();
       await loadAssets();
     }
 

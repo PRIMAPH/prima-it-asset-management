@@ -17,7 +17,7 @@ function endpoint(start, end, method, pool) {
   return async (id, body = {}, query = {}) => {
     let status = 200, data;
     await handler({ params: { id }, body, query, session: { user: { id: 1, role: 'admin' } } }, {
-      status(n) { status = n; return this; }, json(value) { data = value; }
+      set() { return this; }, status(n) { status = n; return this; }, json(value) { data = value; }
     });
     return { status, data };
   };

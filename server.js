@@ -216,16 +216,29 @@ registerUserRoutes(app, { pool, requireAdmin, onRevoke: id => {
 
 app.get('/api/dashboard/summary', requireLogin, async (req, res) => {
   try {
+    // A single grouped snapshot keeps availability totals and category cards aligned.
+    // Assets use the existing hard-delete lifecycle; archived employees do not remove assets.
     const [rows] = await pool.query(`
-      SELECT
-        COUNT(*) AS total_assets,
-        COALESCE(SUM(status = 'Available'), 0) AS available,
-        COALESCE(SUM(status = 'Assigned'), 0) AS assigned,
-        COALESCE(SUM(status IN ('For Repair', 'Repairing')), 0) AS for_repair,
-        COALESCE(SUM(status = 'For Disposal'), 0) AS for_disposal
-      FROM assets
+      SELECT a.status, a.category_id, COALESCE(c.name, 'Uncategorized') AS category_name,
+             COUNT(*) AS quantity
+      FROM assets a
+      LEFT JOIN asset_categories c ON c.id = a.category_id
+      GROUP BY a.status, a.category_id, c.name
     `);
-    res.json(rows[0]);
+    const summary = { total_assets: 0, available: 0, assigned: 0, for_repair: 0, for_disposal: 0, available_categories: [] };
+    for (const row of rows) {
+      const count = Number(row.quantity);
+      summary.total_assets += count;
+      if (row.status === 'Available') {
+        summary.available += count;
+        summary.available_categories.push({ id: row.category_id, name: row.category_name, count });
+      }
+      if (row.status === 'Assigned') summary.assigned += count;
+      if (['For Repair', 'Repairing'].includes(row.status)) summary.for_repair += count;
+      if (row.status === 'For Disposal') summary.for_disposal += count;
+    }
+    summary.available_categories.sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+    res.set('Cache-Control', 'no-store').json(summary);
   } catch (error) {
     res.status(500).json({ message: 'Unable to load asset summary.', error: error.message });
   }
@@ -1490,7 +1503,8 @@ app.get('/api/assets', requireLogin, async (req, res) => {
   try {
     const search = String(req.query.search || '').trim().replace(/\s+/g, ' ');
     const status = String(req.query.status || '').trim();
-    const categoryId = Number(req.query.category_id || 0);
+    const categoryFilter = String(req.query.category_id || '').trim();
+    const categoryId = Number(categoryFilter || 0);
     const locationFilter = String(req.query.location_id || '').trim();
     const locationId = Number(locationFilter);
     if (locationFilter && locationFilter !== 'none' && (!Number.isSafeInteger(locationId) || locationId <= 0)) {
@@ -1557,12 +1571,17 @@ app.get('/api/assets', requireLogin, async (req, res) => {
       }
     }
 
-    if (status) {
+    if (status === 'repair') {
+      sql += ' AND a.status IN (?, ?)';
+      params.push('For Repair', 'Repairing');
+    } else if (status) {
       sql += ' AND a.status = ?';
       params.push(status);
     }
 
-    if (categoryId) {
+    if (categoryFilter === 'none') {
+      sql += ' AND a.category_id IS NULL';
+    } else if (categoryId) {
       sql += ' AND a.category_id = ?';
       params.push(categoryId);
     }

@@ -57,11 +57,12 @@
        DASHBOARD ANALYTICS CSS
        ========================================================== -->
 
+
+
   <link
     rel="stylesheet"
-    href="/css/dashboard-analytics.css"
+    href="/css/dashboard-analytics.css?v=1.2.0"
   >
-
   <meta name="theme-color" content="#0b1118">
 <link
   data-dark-theme
@@ -82,6 +83,7 @@
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="icon" type="image/png" sizes="192x192" href="/favicon-192x192.png">
   <link rel="icon" type="image/png" sizes="512x512" href="/favicon-512x512.png">
+
 </head>
 
 
@@ -107,7 +109,7 @@
          ======================================================== -->
 
     <div
-      class="d-flex justify-content-between align-items-center mb-4"
+      class="dashboard-page-header d-flex justify-content-between align-items-center mb-4"
     >
 
       <div>
@@ -134,120 +136,22 @@
          SUMMARY CARDS
          ======================================================== -->
 
-    <div class="row g-3 mb-4 dashboard-summary">
-
-
-      <!-- TOTAL -->
-
-      <div class="col-md-6 col-xl-2">
-
-        <div class="summary-card">
-
-          <div class="label">
-            Total Assets
-          </div>
-
-          <div
-            id="totalAssets"
-            class="value"
-          >
-            0
-          </div>
-
-        </div>
-
-      </div>
-
-
-      <!-- AVAILABLE -->
-
-      <div class="col-md-6 col-xl-2">
-
-        <div class="summary-card">
-
-          <div class="label">
-            Available
-          </div>
-
-          <div
-            id="availableAssets"
-            class="value"
-          >
-            0
-          </div>
-
-        </div>
-
-      </div>
-
-
-      <!-- ASSIGNED -->
-
-      <div class="col-md-6 col-xl-2">
-
-        <div class="summary-card">
-
-          <div class="label">
-            Assigned
-          </div>
-
-          <div
-            id="assignedAssets"
-            class="value"
-          >
-            0
-          </div>
-
-        </div>
-
-      </div>
-
-
-      <!-- FOR REPAIR -->
-
-      <div class="col-md-6 col-xl-2">
-
-        <div class="summary-card">
-
-          <div class="label">
-            For Repair
-          </div>
-
-          <div
-            id="repairAssets"
-            class="value"
-          >
-            0
-          </div>
-
-        </div>
-
-      </div>
-
-
-      <!-- FOR DISPOSAL -->
-
-      <div class="col-md-6 col-xl-2">
-
-        <div class="summary-card">
-
-          <div class="label">
-            For Disposal
-          </div>
-
-          <div
-            id="disposalAssets"
-            class="value"
-          >
-            0
-          </div>
-
-        </div>
-
-      </div>
-
+    <div class="dashboard-summary dashboard-loading" aria-label="Asset summary">
+      <a class="summary-card summary-total" href="/assets"><i class="bi bi-boxes summary-icon" aria-hidden="true"></i><div class="label">Total Assets</div><div id="totalAssets" class="value">&mdash;</div></a>
+      <a class="summary-card summary-available" href="/assets?status=Available"><i class="bi bi-check-circle summary-icon" aria-hidden="true"></i><div class="label">Available</div><div id="availableAssets" class="value">&mdash;</div></a>
+      <a class="summary-card summary-assigned" href="/assets?status=Assigned"><i class="bi bi-person-check summary-icon" aria-hidden="true"></i><div class="label">Assigned</div><div id="assignedAssets" class="value">&mdash;</div></a>
+      <a class="summary-card summary-repair" href="/assets?status=repair"><i class="bi bi-tools summary-icon" aria-hidden="true"></i><div class="label">For Repair</div><div id="repairAssets" class="value">&mdash;</div></a>
+      <a class="summary-card summary-disposal" href="/assets?status=For%20Disposal"><i class="bi bi-recycle summary-icon" aria-hidden="true"></i><div class="label">For Disposal</div><div id="disposalAssets" class="value">&mdash;</div></a>
     </div>
-
+    <div id="dashboardSummaryAlert" class="alert alert-danger" data-alert-persistent role="status" hidden></div>
+    <section id="availableAssetsPanel" class="analytics-card dashboard-loading" aria-labelledby="availableCategoryTitle" aria-busy="true">
+      <div class="available-panel-heading">
+        <div><h2 id="availableCategoryTitle">Available Assets by Category</h2><p>Equipment ready for assignment.</p></div>
+        <div class="available-panel-actions"><span><strong id="availableCategoryTotal">&mdash;</strong> available</span><a class="btn btn-outline-primary btn-sm" href="/assets?status=Available">View All <i class="bi bi-arrow-right" aria-hidden="true"></i></a></div>
+      </div>
+      <div id="availableCategoryGrid" class="available-category-grid"><div class="category-skeleton" aria-hidden="true"></div><div class="category-skeleton" aria-hidden="true"></div><div class="category-skeleton" aria-hidden="true"></div><div class="category-skeleton" aria-hidden="true"></div><div class="category-skeleton" aria-hidden="true"></div><div class="category-skeleton" aria-hidden="true"></div></div>
+      <p id="availableCategoryEmpty" class="text-muted mb-0" hidden>No assets are currently available for assignment.</p>
+    </section>
 
     <!-- ========================================================
          MANAGEMENT ANALYTICS
@@ -281,7 +185,7 @@
           class="btn btn-outline-secondary btn-sm"
           id="refreshAnalyticsBtn"
         >
-          ↻ Refresh Analytics
+          <i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Refresh Analytics
         </button>
 
       </div>
@@ -609,10 +513,10 @@
 <script src="/js/navbar.js?v=11"></script>
 
 <!-- DASHBOARD -->
-<script src="/js/dashboard.js?v=2"></script>
+<script src="/js/dashboard.js?v=1.2.0"></script>
 
 <!-- DASHBOARD ANALYTICS -->
-<script src="/js/dashboard-analytics.js"></script>
+<script src="/js/dashboard-analytics.js?v=1.2.0"></script>
 
 <!-- UNIVERSAL ASSET SCANNER -->
 <script src="/js/asset-return.js?v=1"></script>

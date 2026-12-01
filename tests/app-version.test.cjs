@@ -163,6 +163,7 @@ test('sidebar, modal, deployed updates, persistent notifications, and mobile nav
     await page.keyboard.press('Escape');
     await page.waitForSelector('dialog[open]', { hidden: true });
     await page.click('#primaNavToggle');
+    await page.waitForFunction(() => document.getElementById('primaSidebar').getBoundingClientRect().left >= 0);
     await Promise.all([page.waitForNavigation(), page.click('.prima-navigation a[href="/employees"]')]);
     assert.equal(new URL(page.url()).pathname, '/employees');
     await page.waitForSelector('#primaReleaseNotes:not(:disabled)');

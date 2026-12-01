@@ -52,6 +52,13 @@ test('actual asset SQL searches all supported fields, combinations, literal wild
     assert.deepEqual((await api.get({search:'battery',status:'Assigned',category_id:'1',location_id:'1'})).result.map(row=>row.id),[1]);
     for(const filter of [{status:'Available'},{category_id:'2'},{location_id:'none'},{location_id:'2'}])assert.deepEqual((await api.get({search:'battery',...filter})).result,[]);
     assert.deepEqual((await api.get({location_id:'none'})).result.map(row=>row.id),[2]);
+    assert.deepEqual((await api.get({category_id:'none',status:'Available'})).result.map(row=>row.id),[2]);
+    for(const status of ['For Repair','Repairing']){
+      api.db.prepare('UPDATE assets SET status=? WHERE id=2').run(status);
+      assert.deepEqual((await api.get({status:'repair'})).result.map(row=>row.id),[2]);
+    }
+    api.db.prepare('UPDATE assets SET status=? WHERE id=2').run('For Disposal');
+    assert.deepEqual((await api.get({status:'For Disposal'})).result.map(row=>row.id),[2]);
     assert.equal((await api.get({location_id:'invalid'})).status,400);
     await api.get({search:'50% A_B discount!'});
     assert.deepEqual(api.calls.at(-1).params,['%50!%%','%a!_b%','%discount!!%']);

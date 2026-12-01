@@ -16,7 +16,7 @@ function validateRequest(req, res, next) {
       if (typeof value !== 'string' || value.length > 2000 || /[\x00]/.test(value)) throw invalid('Invalid query field.');
       if (['page', 'limit', 'offset'].includes(key) && value !== '' && !integer(value, key === 'offset' ? 0 : 1, key === 'page' ? 1000000 : 100000)) throw invalid('Invalid pagination.');
       if (['category_id', 'department_id', 'location_id'].includes(key) && value !== '' &&
-          !(key === 'location_id' && value === 'none') && !integer(value, 0)) throw invalid('Invalid filter ID.');
+          !(['location_id', 'category_id'].includes(key) && value === 'none') && !integer(value, 0)) throw invalid('Invalid filter ID.');
       if (['date_from', 'date_to'].includes(key) && value && (!/^\d{4}-\d{2}-\d{2}$/.test(value) || !validDate(value))) throw invalid('Invalid date filter.');
       // Existing endpoints have fixed ORDER BY clauses; no client SQL identifiers.
       if (['sort', 'sort_by', 'order_by', 'direction', 'order'].includes(key) && value) throw invalid('Sorting is fixed for this endpoint.');
